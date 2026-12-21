@@ -1,0 +1,10 @@
+name = "tulip-paypal-sandbox"
+main = "worker.mjs"
+compatibility_date = "2026-01-01"
+workers_dev = true
+preview_urls = false
+[observability]
+enabled = false
+[[kv_namespaces]]
+binding = "INBOX"
+id = "513cb81a62334ba88f7676d3ad076cee"

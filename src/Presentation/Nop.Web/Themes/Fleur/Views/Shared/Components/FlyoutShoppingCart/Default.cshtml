@@ -1,0 +1,58 @@
+@model MiniShoppingCartModel
+@using Nop.Core.Domain.Catalog
+@using Nop.Core.Domain.Orders
+@inject Nop.Core.IWorkContext work
+@inject Nop.Core.IStoreContext stores
+@inject Nop.Services.Orders.IShoppingCartService shopping
+@inject Nop.Web.Factories.IShoppingCartModelFactory factory
+@{
+    var cartUrl = Url.RouteUrl(NopRouteNames.General.CART);
+    var checkoutUrl = Url.RouteUrl(NopRouteNames.Standard.CHECKOUT);
+}
+<div id="flyout-cart" class="fleur-live-cart" data-count-items="@Model.TotalProducts">
+@if (Model.TotalProducts == 0)
+{
+    <p class="bag-empty">@T("ShoppingCart.Mini.NoItems")</p>
+}
+else
+{
+    var lines = await shopping.GetShoppingCartAsync(await work.GetCurrentCustomerAsync(), new List<int>{(int)ShoppingCartType.ShoppingCart}, (await stores.GetCurrentStoreAsync()).Id);
+    var totals = await factory.PrepareOrderTotalsModelAsync(lines, false);
+    @foreach (var item in Model.Items)
+    {
+        var productUrl = await NopUrl.RouteGenericUrlAsync<Product>(new { SeName = item.ProductSeName });
+        <div class="bag-line" data-line="@item.Id">
+          <a class="bag-photo" href="@productUrl" aria-label="@item.ProductName">
+            @if (Model.ShowProductImages && !string.IsNullOrEmpty(item.Picture?.ImageUrl) && !item.Picture.ImageUrl.Contains("default-image"))
+            {
+                <img src="@item.Picture.ImageUrl" alt="" />
+            }
+          </a>
+          <div>
+            <a class="bag-name" href="@productUrl">@item.ProductName</a>
+            @if (!string.IsNullOrEmpty(item.AttributeInfo)){<small>@Html.Raw(item.AttributeInfo)</small>}
+            <div class="bag-price">@item.Quantity × <bdi>@item.UnitPrice</bdi></div>
+          </div>
+          <form action="@cartUrl" method="post" class="bag-remove">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="updatecart" value="updatecart" />
+            <input type="hidden" name="removefromcart" value="@item.Id" />
+            <button type="submit" aria-label="Remove @item.ProductName">×</button>
+          </form>
+        </div>
+    }
+    @if(lines.Count > Model.Items.Count){<a href="@cartUrl">View all @lines.Count items</a>}
+    <div class="bag-summary">
+      <div>Sub-Total <bdi>@totals.SubTotal</bdi></div>
+      @if(!string.IsNullOrEmpty(totals.SubTotalDiscount)){<div>Discount <bdi>@totals.SubTotalDiscount</bdi></div>}
+      @if(!string.IsNullOrEmpty(totals.Shipping) && !totals.HideShippingTotal){<div>Shipping <bdi>@totals.Shipping</bdi></div>}
+      @if(totals.DisplayTax && !string.IsNullOrEmpty(totals.Tax)){<div>Tax <bdi>@totals.Tax</bdi></div>}
+      @if(totals.DisplayTaxRates){foreach(var rate in totals.TaxRates){<div>VAT (@rate.Rate%) <bdi>@rate.Value</bdi></div>}}
+      @if(!string.IsNullOrEmpty(totals.OrderTotalDiscount)){<div>Order discount <bdi>@totals.OrderTotalDiscount</bdi></div>}
+      <div class="bag-total">Total <bdi>@(string.IsNullOrWhiteSpace(totals.OrderTotal) ? "Calculated at checkout" : totals.OrderTotal)</bdi></div>
+    </div>
+}
+<p role="status"></p>
+<a class="bag-action" href="@cartUrl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 3h3l3 14h13M5 6h17l-2 8H7"/><circle cx="9" cy="21" r="1.5"/><circle cx="19" cy="21" r="1.5"/></svg> View Cart</a>
+@if(Model.TotalProducts > 0){<a class="bag-action" href="@checkoutUrl"><span aria-hidden="true">↪</span> Checkout</a>}
+</div>

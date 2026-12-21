@@ -1,0 +1,1 @@
+import fs from "node:fs/promises"; import {FileBlob,PresentationFile} from "@oai/artifact-tool"; const p=await PresentationFile.importPptx(await FileBlob.load("output/Tulip_Flower_Shop_Presentation_Final.pptx")); const b=await p.export({format:"webp",montage:true}); await fs.writeFile("output/tulip-montage.webp",new Uint8Array(await b.arrayBuffer()));

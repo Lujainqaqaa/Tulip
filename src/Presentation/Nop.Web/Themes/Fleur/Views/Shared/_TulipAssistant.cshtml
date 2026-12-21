@@ -1,0 +1,49 @@
+@using Nop.Core.Domain.Orders
+@inject Nop.Services.Catalog.IProductService catalog
+@inject Nop.Data.IRepository<Order> orders
+@inject Nop.Data.IRepository<OrderItem> lines
+@inject Nop.Core.IStoreContext stores
+@inject Nop.Core.IWorkContext work
+@{
+    var groups = new[] {"flower-chocolate-boxes","tulips","mixed-bouquets","weddings-events"};
+    var keys = groups.SelectMany(g => Enumerable.Range(1,15).Select(i => $"TULIP-{g}-{i}"))
+        .Concat(Enumerable.Range(0,4).Select(i => $"TULIP-DEAL-{i}")).ToArray();
+    var store = await stores.GetCurrentStoreAsync();
+    var customer = await work.GetCurrentCustomerAsync();
+    var now = DateTime.UtcNow;
+    var local = now.AddHours(3);
+    var start = new DateTime(local.Year,local.Month,1,0,0,0,DateTimeKind.Utc).AddHours(-3);
+    var items = new List<object>();
+    var ids = new List<int>();
+    foreach(var p in (await catalog.GetProductsBySkuAsync(keys)).Where(p => p.Published && !p.Deleted && p.VisibleIndividually && !p.LimitedToStores && !p.SubjectToAcl && !p.CallForPrice && !(p.AvailableStartDateTimeUtc > now) && !(p.AvailableEndDateTimeUtc < now)))
+    {
+        var index = Array.FindIndex(keys,k => k.Equals(p.Sku,StringComparison.OrdinalIgnoreCase));
+        if(index < 0) continue;
+        var deal = index >= 60;
+        var price = p.Price;
+        if(deal){
+            var tier = (await catalog.GetTierPricesAsync(p,customer,store)).FirstOrDefault(t => t.Quantity == 1 && t.EndDateTimeUtc > now && t.Price < p.Price);
+            if(tier == null) continue;
+            price = tier.Price;
+        }
+        var available = !p.DisableBuyButton && (p.ManageInventoryMethodId == 0 || (p.ManageInventoryMethodId == 1 && await catalog.GetTotalStockQuantityAsync(p) >= p.OrderMinimumQuantity));
+        ids.Add(p.Id);
+        items.Add(new {id=p.Id, name=p.Name, price, available, index, url=deal ? Url.Content("~/#deals") : Url.Content($"~/search?category={groups[index/15]}&product={index%15+1}")});
+    }
+    var best = (from o in orders.Table
+                join l in lines.Table on o.Id equals l.OrderId
+                where !o.Deleted && o.StoreId == store.Id && o.PaymentStatusId == 30 && o.OrderStatusId != 40 && o.PaidDateUtc >= start && o.PaidDateUtc <= now && ids.Contains(l.ProductId)
+                group l by l.ProductId into g
+                select new { Id=g.Key, Units=g.Sum(x=>x.Quantity) })
+                .OrderByDescending(x=>x.Units).ThenBy(x=>x.Id).Take(3).ToList().Select(x=>x.Id);
+}
+<aside id="tulip-help" data-shop="@System.Text.Json.JsonSerializer.Serialize(new {items,best})" dir="ltr">
+    <section hidden aria-label="Tulip assistant">
+        <header>Tulip · Flower assistant<button type="button" aria-label="Close">×</button></header>
+        <div role="log"><p>What’s the occasion? Tell me your budget in JD and I’ll suggest flowers. يمكنك سؤالي بالعربي كمان.</p></div>
+        <nav><button>Categories</button><button>Available products</button><button>Best sellers</button><button>Deals</button></nav>
+        <form><input maxlength="160" required aria-label="Ask Tulip" placeholder="Birthday under 30 JD"><button>Send</button></form>
+    </section>
+    <button type="button" aria-expanded="false">Ask Tulip ✧</button>
+</aside>
+<script defer src="~/Themes/Fleur/Content/fleur/js/tulip-help.js" asp-append-version="true"></script>

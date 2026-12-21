@@ -1,0 +1,344 @@
+@removeTagHelper Nop.Web.Framework.TagHelpers.Shared.NopLinkTagHelper, Nop.Web.Framework
+@using Nop.Core
+@using Nop.Services.Catalog
+@using Nop.Web.Factories
+@{
+    Layout = "_Root";
+    ViewData["FleurFullWidth"] = true;
+    NopHtml.AppendPageCssClassParts("html-home-page");
+    var occasions = new Dictionary<string, string>
+    {
+        ["birthday"] = "Birthday",
+        ["wedding"] = "Wedding",
+        ["anniversary"] = "Anniversary",
+        ["graduation"] = "Graduation",
+        ["get-well-soon"] = "Get Well Soon",
+        ["love-romance"] = "Love & Romance"
+    };
+}
+@{ var homeUrl = Url.RouteUrl(NopRouteNames.General.HOMEPAGE); var shopUrl = homeUrl + "#shop"; var contactUrl = Url.RouteUrl(NopRouteNames.General.CONTACT_US); }
+
+    <!-- ========================================================= HERO -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yesteryear&amp;family=Roboto:wght@500;700&amp;display=swap" />
+<link rel="stylesheet" href="@Url.Content("~/Themes/Fleur/Content/fleur/css/slides.css")" asp-append-version="true" />
+<section id="home" class="tulip-film" dir="ltr" aria-labelledby="film-heading">
+  <video muted autoplay loop playsinline preload="auto" aria-hidden="true"
+         poster="@Url.Content("~/Themes/Fleur/Content/fleur/tulip-poster.jpg")"
+         src="@Url.Content("~/Themes/Fleur/Content/fleur/tulip-hero-clear.mp4")"></video>
+  <div class="film-copy">
+    <h1 id="film-heading">Every Bloom <br />Tells a Story</h1>
+    <p class="film-subtitle">Hand-tied bouquets and chocolate boxes for the moments you want to remember.</p>
+    <a href="@shopUrl">Shop Now</a>
+  </div>
+  <button type="button" class="film-toggle" aria-label="Pause video">Ⅱ</button>
+</section>
+<section class="store-benefits" dir="ltr" aria-label="Shopping benefits">
+  <div>
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <path d="M5 41V19h39v35H25M5 54h5M44 25h10l7 15v14h-3M44 54h4M44 40h17M1 45h13M2 49h7M24 19C6 14 16-7 24 19c18-5 8-26 0 0ZM12 13l12 6 13-6"/>
+      <circle cx="17" cy="55" r="6"/><circle cx="53" cy="55" r="6"/>
+      <text x="24" y="37" font-size="12">FREE</text>
+    </svg>
+    <div><h2>Free Shipping</h2><p>Free shipping all order</p></div>
+  </div>
+  <div>
+    <svg viewBox="0 0 64 64" stroke-width="5" aria-hidden="true">
+      <path d="M32 7a27 27 0 1 0 19 46"/>
+      <path d="M39 8a27 27 0 0 1 15 42" stroke-dasharray="5 6"/>
+      <path fill="currentColor" stroke="none" d="M29 0l13 7-13 7Z"/>
+      <text x="32" y="41" font-size="24">24</text>
+    </svg>
+    <div><h2>Support 24/7</h2><p>Support 24 hours a day</p></div>
+  </div>
+  <div>
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <path d="M32 2l7 5 9-1 3 9 7 5-3 8 3 8-7 5-3 9-9-1-7 5-7-5-9 1-3-9-7-5 3-8-3-8 7-5 3-9 9 1Z"/>
+      <path d="M20 14h6l6-4 6 4h6M20 42h6l6 4 6-4h6M18 61h28"/>
+      <text x="32" y="34" font-size="16">OFF</text>
+    </svg>
+    <div><h2>Order Discount</h2><p>On every order over $15</p></div>
+  </div>
+</section>
+@await Html.PartialAsync("_MonthlyDeals")
+    <section class="section" id="shop" dir="ltr" aria-labelledby="shop-heading">
+      <div class="container">
+        <h2 class="section-title text-center" id="shop-heading">Shop by Category</h2>
+        <div class="shop-categories">
+          @foreach (var name in new[] { "Flower & Chocolate Boxes", "Tulips", "Mixed Bouquets", "Weddings & Events" })
+          {
+            var slug = name.ToLowerInvariant().Replace(" & ", " ").Replace(" ", "-");
+            var photo = slug switch
+            {
+                "flower-chocolate-boxes" => "pink-rose-chocolate-box.png",
+                "tulips" => "white-tulip-bouquet.png",
+                "mixed-bouquets" => "mixed-bouquet.png",
+                "weddings-events" => "white-wedding-arch.png",
+                _ => $"{slug}-16.jpg"
+            };
+            <a class="shop-category" id="shop-@slug" href="@Url.RouteUrl(NopRouteNames.General.SEARCH, new { category = slug })">
+              <img class="category-photo" src="@Url.Content("~/Themes/Fleur/Content/fleur/photos/" + photo)" alt="@name" loading="lazy" />
+              <div class="category-copy">
+                <span class="category-script">For You</span>
+                <h3>@name</h3>
+                <span class="category-cta">Shop Now</span>
+              </div>
+            </a>
+          }
+        </div>
+      </div>
+    </section>
+    <!-- ================================================= SUBSCRIPTION -->
+    <section class="section subscribe-band" id="subscription" dir="ltr">
+      <div class="container">
+        <div class="text-center reveal">
+          <span class="eyebrow center">Tulip Flower Subscriptions</span>
+          <h2 class="section-title">Fresh flowers, delivered on repeat</h2>
+          <p class="section-lead">Choose your bouquet and how often it arrives. We’ll confirm your first delivery day with you.</p>
+        </div>
+        @{
+            var plans = new[] {
+                new { Id = "monthly", Name = "Monthly Posy", Price = 18, Schedule = "One bouquet every month", Stems = "10–12 seasonal stems", Flowers = "Tulips with fresh greenery", Extra = "Hand-tied in kraft paper" },
+                new { Id = "fortnightly", Name = "Signature Duo", Price = 42, Schedule = "Two bouquets every month", Stems = "16–18 stems per bouquet", Flowers = "Roses and seasonal blooms", Extra = "Flower food and a care card" },
+                new { Id = "weekly", Name = "Weekly Luxe", Price = 112, Schedule = "Four bouquets every month", Stems = "24–28 stems per bouquet", Flowers = "A new premium mix each week", Extra = "Glass vase with your first delivery" }
+            };
+        }
+        <div class="tier-grid">
+          @foreach (var plan in plans)
+          {
+              var featured = plan.Id == "fortnightly";
+              <article class="tier-card reveal @(featured ? "featured" : "")">
+                @if (featured) { <span class="tier-flag">Most Loved</span> }
+                <h3>@plan.Name</h3>
+                <p class="tier-sub">@plan.Schedule</p>
+                <div class="tier-price">@plan.Price JD <small>/ month</small></div>
+                <ul class="tier-list">
+                  @foreach (var benefit in new[] { plan.Stems, plan.Flowers, plan.Extra })
+                  {
+                    <li><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>@benefit</li>
+                  }
+                </ul>
+                <a href="@(contactUrl + "?plan=" + plan.Id)" class="btn btn-block @(featured ? "btn-rose" : "btn-ghost")">Choose @plan.Name</a>
+              </article>
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================= STORY -->
+    <section class="section" id="story" dir="ltr" aria-labelledby="tulip-story-heading">
+      <div class="container">
+        <div class="story-grid">
+          <div class="story-figure reveal">
+            <img src="@Url.Content("~/Themes/Fleur/Content/fleur/img/story-rose-basket.png")" alt="Deep red roses in a white basket" width="560" height="672" loading="lazy">
+            <div class="stamp" aria-hidden="true"><div><b>Tulip</b><span>FLOWERS</span></div></div>
+          </div>
+          <div class="reveal d1">
+            <span class="eyebrow">Our Story</span>
+            <h2 class="section-title" id="tulip-story-heading">It starts with someone you know</h2>
+            <p>Maybe your sister always picks the yellow tulips. Maybe your mum keeps a little vase on the kitchen windowsill. Those are the details we love hearing at Tulip.</p>
+            <p>We created Tulip to make it easier to choose flowers for someone special. Start with a favourite colour, browse by occasion, or tell us what you’d like to spend and we’ll suggest a bouquet.</p>
+            <div class="signature">With love, Team Tulip</div>
+            <form class="story-request" action="@contactUrl" method="get">
+              <h3>Ask us for a bouquet idea</h3>
+              <label>Occasion
+                <select name="moment">
+                  @foreach(var pair in occasions) { <option value="@pair.Value">@pair.Value</option> }
+                </select>
+              </label>
+              <label>Budget (JD)
+                <input name="budget" type="number" min="1" max="9999" required placeholder="e.g. 30" />
+              </label>
+              <button type="submit">Ask Tulip <span aria-hidden="true">→</span></button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================== SERVICES -->
+    <section class="section bg-blush" id="services">
+      <div class="container">
+        <div class="text-center reveal">
+          <span class="eyebrow center">What We Do</span>
+          <h2 class="section-title">More than a bunch of flowers</h2>
+          <p class="section-lead">From a single stem to a whole ballroom, we bring the same care to every arrangement.</p>
+        </div>
+
+        <div class="service-grid" style="margin-top:3rem">
+          <div class="service-card reveal">
+            <div class="service-icon" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2s3.5 3.5 3.5 7a3.5 3.5 0 0 1-7 0C8.5 5.5 12 2 12 2z"/><path d="M5 13c2 0 4 1 4 4M19 13c-2 0-4 1-4 4M12 22v-5"/></svg>
+            </div>
+            <h3>Weddings &amp; Events</h3>
+            <p>Bouquets, buttonholes, arches and table designs, planned with you from mood board to the moment you walk down the aisle.</p>
+            <a href="@contactUrl" class="link-arrow">Enquire <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          </div>
+
+          <div class="service-card reveal d1">
+            <div class="service-icon" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1" y="6" width="15" height="11" rx="1.5"/><path d="M16 9h4l3 3v5h-7z"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+            </div>
+            <h3>Same-Day Delivery</h3>
+            <p>Order before 2pm and we hand-deliver across the city the same afternoon, carried upright and kept cool the whole way.</p>
+            <a href="@shopUrl" class="link-arrow">Send flowers <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          </div>
+
+          <div class="service-card reveal d2">
+            <div class="service-icon" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 21V7l9-4 9 4v14"/><path d="M9 21v-6h6v6M3 11h18"/></svg>
+            </div>
+            <h3>Corporate &amp; Subscriptions</h3>
+            <p>Weekly blooms for reception desks, restaurants and studios, invoiced monthly with a florist who knows your space.</p>
+            <a href="@(homeUrl + "#subscription")" class="link-arrow">See plans <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== GALLERY -->
+    <section class="section" id="gallery">
+      <div class="container">
+        <div class="text-center reveal">
+          <span class="eyebrow center">From the Studio</span>
+          <h2 class="section-title">Arrangement gallery</h2>
+          <p class="section-lead">A look at recent bouquets, installations and weddings. Tap any image to view it larger.</p>
+        </div>
+
+        <div class="gallery-grid" dir="ltr">
+          @{
+            var galleryCaptions = new[] {
+              "Buttercream roses with pearl strands", "Pink graduation bouquet with red roses",
+              "Ivory rose bridal bouquet", "Floral engagement welcome sign",
+              "Pink and peach floral installation", "Blush wedding table arrangements"
+            };
+          }
+          @for (var photo = 0; photo < galleryCaptions.Length; photo++)
+          {
+            var imageUrl = Url.Content($"~/Themes/Fleur/Content/fleur/photos/tulip-gallery-{photo+1}.png");
+            <button type="button" class="gallery-item reveal" data-lightbox data-full="@imageUrl" data-caption="@galleryCaptions[photo]">
+              <img src="@imageUrl" alt="@galleryCaptions[photo]" loading="lazy" />
+              <span class="zoom" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4-4M11 8v6M8 11h6"/></svg></span>
+            </button>
+          }
+        </div>
+      </div>
+    </section>
+
+    <div class="lightbox" role="dialog" aria-modal="true" aria-label="Flower gallery" aria-hidden="true" dir="ltr">
+      <button class="lb-btn lb-close" type="button" aria-label="Close gallery">×</button>
+      <button class="lb-btn lb-prev" type="button" aria-label="Previous photo">‹</button>
+      <figure><img alt="" /><figcaption aria-live="polite"></figcaption></figure>
+      <button class="lb-btn lb-next" type="button" aria-label="Next photo">›</button>
+    </div>
+    <!-- ================================================ TESTIMONIALS -->
+    <section class="section bg-cream2" id="reviews">
+      <div class="container">
+        <div class="text-center reveal">
+          <span class="eyebrow center">Kind Words</span>
+          <h2 class="section-title">Loved by our neighbours</h2>
+        </div>
+
+        <div class="quote-grid" style="margin-top:3rem">
+          <figure class="quote-card reveal">
+            <div class="stars" aria-label="Rated 5 out of 5">★★★★★</div>
+            <blockquote>The peonies arrived looking like they were still in the garden. My mum cried. Best florist in the city, no contest.</blockquote>
+            <figcaption class="quote-author">
+              <img src="@Url.Content("~/Themes/Fleur/Content/fleur/img/customer-anna.jpg")" alt="Anna Whitfield" width="50" height="50" loading="lazy">
+              <div><b>Anna Whitfield</b><span>Birthday delivery</span></div>
+            </figcaption>
+          </figure>
+
+          <figure class="quote-card reveal d1">
+            <div class="stars" aria-label="Rated 5 out of 5">★★★★★</div>
+            <blockquote>Marguerite designed our whole wedding — arch, bouquets, tables. It was more beautiful than the picture in my head.</blockquote>
+            <figcaption class="quote-author">
+              <img src="@Url.Content("~/Themes/Fleur/Content/fleur/img/customer-priya.jpg")" alt="Priya Nair" width="50" height="50" loading="lazy">
+              <div><b>Priya Nair</b><span>Wedding client</span></div>
+            </figcaption>
+          </figure>
+
+          <figure class="quote-card reveal d2">
+            <div class="stars" aria-label="Rated 5 out of 5">★★★★★</div>
+            <blockquote>We have the weekly subscription at our café and customers ask about the flowers constantly. Always fresh, never the same twice.</blockquote>
+            <figcaption class="quote-author">
+              <img src="@Url.Content("~/Themes/Fleur/Content/fleur/img/customer-marcus.jpg")" alt="Marcus Bell" width="50" height="50" loading="lazy">
+              <div><b>Marcus Bell</b><span>Corporate subscriber</span></div>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================== DELIVERY -->
+    @* Delivery information section removed *@
+    @* <section class="section" id="delivery">
+      <div class="container">
+        <div class="delivery-info reveal">
+          <div class="row-item">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            <div>
+              <h4>Same-day cutoff — 2:00pm</h4>
+              <p>Order before 2pm, Monday to Saturday, for delivery that afternoon between 3pm and 7pm.</p>
+            </div>
+          </div>
+          <div class="row-item">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+            <div>
+              <h4>Free within 5 miles</h4>
+              <p>Delivery is free within five miles of the studio. A flat $8 applies to outer neighbourhoods.</p>
+            </div>
+          </div>
+          <div class="row-item">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+            <div>
+              <h4>Photo on delivery</h4>
+              <p>Sending a gift? We can text you a photo the moment it is handed over, so you never miss the smile.</p>
+            </div>
+          </div>
+          <div class="row-item">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 3h18v6H3zM3 9v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9M10 13h4"/></svg>
+            <div>
+              <h4>Pickup from Tulip</h4>
+              <p>Pickup is available Tuesday to Sunday, 9am to 6pm.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section> *@
+
+    <!-- ================================================== NEWSLETTER -->
+    <section class="section-sm" id="newsletter">
+      <div class="container">
+        <div class="newsletter reveal">
+          <span class="eyebrow center">Join the List</span>
+          <h2>Bloom notes in your inbox</h2>
+          <p>What's in season, care tips, and the occasional subscriber-only bunch. One gentle email a week — no more.</p>
+          @await Component.InvokeAsync("NewsletterBox")
+        </div>
+      </div>
+    </section>
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

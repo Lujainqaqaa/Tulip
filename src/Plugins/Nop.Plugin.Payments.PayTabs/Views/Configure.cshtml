@@ -1,0 +1,19 @@
+@model Nop.Plugin.Payments.PayTabs.PayTabsSettings
+@{
+    Layout = "_ConfigurePlugin";
+}
+<div class="card card-body" style="max-width:680px;margin:24px auto">
+    <h3>PayTabs Jordan</h3>
+    <p>@(Model.Ready() ? "Credentials saved. Verify with a test payment before going live." : "Hidden at checkout until configured.")</p>
+    <form method="post" action="@Url.Action("Configure","TulipPayTabs",new {area="Admin"})">
+        @Html.AntiForgeryToken()
+        <label for="profileId">Profile ID</label>
+        <input class="form-control mb-3" type="number" name="profileId" id="profileId" min="1" required value="@(Model.ProfileId > 0 ? Model.ProfileId.ToString() : "")"/>
+        <label for="serverKey">Server Key</label>
+        <input class="form-control mb-3" type="password" autocomplete="new-password" id="serverKey" name="serverKey" placeholder="@(Model.Ready() ? "Leave blank to keep current key" : "Use a test profile first")"/>
+        <label for="storeUrl">Store HTTPS URL</label>
+        <input class="form-control mb-3" type="url" name="storeUrl" id="storeUrl" required value="@(Model.StoreUrl ?? "https://localhost:59589")"/>
+        <p>Use a public HTTPS store URL for callbacks. Localhost only supports browser returns.</p>
+        <button class="btn btn-primary">Save</button>
+    </form>
+</div>

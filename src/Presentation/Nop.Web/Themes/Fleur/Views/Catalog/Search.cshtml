@@ -1,0 +1,85 @@
+@model SearchModel
+@{
+    Layout = "_Root";
+    ViewData["FleurFullWidth"] = true;
+    var categorySlug = Context.Request.Query["category"].ToString();
+    if (categorySlug == "roses") categorySlug = "flower-chocolate-boxes";
+    if (categorySlug == "plants") categorySlug = "weddings-events";
+    if (categorySlug is "all" or "flower-chocolate-boxes" or "tulips" or "mixed-bouquets" or "weddings-events")
+    {
+        @await Html.PartialAsync("_CategoryCards", categorySlug)
+        return;
+    }
+    var occasions = new Dictionary<string, (string Name, string[] Flowers)>
+    {
+        ["birthday"] = ("Birthday", new[] { "Rainbow Gerberas", "Sunflower Confetti", "Pink Peonies", "Coral Garden Roses", "Candy Tulips", "Purple Lisianthus" }),
+        ["wedding"] = ("Wedding", new[] { "Ivory Garden Roses", "White Peonies", "Pearl Calla Lilies", "Blush Ranunculus", "White Phalaenopsis Orchids", "Cream Hydrangeas" }),
+        ["anniversary"] = ("Anniversary", new[] { "Velvet Red Roses", "Champagne Peonies", "Pink Stargazer Lilies", "Burgundy Dahlias", "White Orchids", "Apricot Garden Roses" }),
+        ["graduation"] = ("Graduation", new[] { "Golden Sunflowers", "Royal Blue Delphiniums", "Orange Gerberas", "Purple Irises", "Yellow Roses", "White Lisianthus" }),
+        ["get-well-soon"] = ("Get Well Soon", new[] { "Peach Gerberas", "Lemon Tulips", "Soft Pink Carnations", "White Lisianthus", "Sunny Snapdragons", "Blush Hydrangeas" }),
+        ["love-romance"] = ("Love & Romance", new[] { "Classic Red Roses", "Scarlet Tulips", "Pink Ranunculus", "Ruby Anemones", "Blush Peonies", "Burgundy Calla Lilies" })
+    };
+    var query = Context.Request.Query;
+    var keyword = Model.q?.Trim() ?? "";
+    var selected = query["occasion"].ToString();
+    if (!query.ContainsKey("occasion"))
+    {
+        selected = occasions.FirstOrDefault(o => o.Value.Name.Equals(keyword,StringComparison.OrdinalIgnoreCase)).Key ?? "";
+        if (selected != "") keyword = "";
+    }
+    var guided = occasions.TryGetValue(selected, out var current);
+    var homeUrl = Url.RouteUrl(NopRouteNames.General.HOMEPAGE);
+    var shopUrl = Url.RouteUrl(NopRouteNames.General.SEARCH);
+    if (!guided && selected != "all" && keyword.Length == 0)
+    {
+        Layout = null;
+        Context.Response.Redirect(homeUrl + "#shop");
+        return;
+    }
+    var heading = guided ? current.Name + " Bouquets" : "Search by Occasion";
+    NopHtml.AddTitleParts(heading);
+    var indexedFlowers = occasions.Values.SelectMany(o => o.Flowers).ToArray();
+    var flowers = guided ? current.Flowers : occasions.Values.SelectMany(o => o.Flowers).Distinct();
+    var suggestions = flowers.Where(f => f.Contains(keyword, StringComparison.OrdinalIgnoreCase)).ToArray();
+    var sort = query["fleurSort"] == "5" ? 5 : 0;
+    if (sort == 5) Array.Sort(suggestions, StringComparer.OrdinalIgnoreCase);
+}
+<section class="page-head">
+      <div class="container">
+        <p class="breadcrumb-line"><a href="@homeUrl">Home</a> &nbsp;/&nbsp; Shop</p>
+        <h1>@heading</h1>
+        <p class="section-lead" style="margin:1rem auto 0">@if (guided) { <a href="@(shopUrl + "?occasion=all")">← Back to occasions</a> } else { <span>Explore flower ideas for each occasion.</span> }</p>
+      </div>
+    </section><section class="section" style="padding-top:3rem"><div class="container"><div class="shop-layout">
+<aside class="shop-filters"><div class="d-flex justify-content-between align-items-center d-lg-none"><strong>Filters</strong><button type="button" class="cart-close" data-fleur-filter-close>×</button></div>
+<form action="@shopUrl" method="get" id="fleur-filters">
+<div class="filter-group"><h4>Search</h4><input type="search" name="q" value="@keyword" class="form-control" /></div>
+<div class="filter-group"><h4>Occasion</h4>
+<label class="filter-opt"><input type="radio" name="occasion" value="all" checked="@(!guided)" /> All bouquets</label>
+@foreach(var pair in occasions) {
+    <label class="filter-opt"><input type="radio" name="occasion" value="@pair.Key" checked="@(selected == pair.Key)" /> @pair.Value.Name</label>
+}
+</div>
+<button type="submit" class="btn btn-rose btn-block">Apply filters</button><a class="btn btn-ghost btn-block" href="@(shopUrl + "?occasion=all")">Clear all filters</a></form></aside>
+<div><div class="shop-toolbar"><button type="button" class="btn btn-outline btn-sm filter-toggle-mobile" data-fleur-filter-open>Filters</button><p class="shop-count"><b>@suggestions.Length</b> bouquets</p>
+<select class="sort-select" name="fleurSort" form="fleur-filters" onchange="this.form.submit()" aria-label="Sort bouquets"><option value="0" selected="@(sort == 0)">Featured</option><option value="5" selected="@(sort == 5)">Name: A to Z</option></select></div>
+    <div class="product-grid cols-3">
+      @foreach (var flower in suggestions)
+      {
+        var photoNumber = Array.IndexOf(indexedFlowers, flower) + 1;
+        <article class="product-card suggestion">
+          <div class="empty-photo"><img loading="lazy" src="@Url.Content($"~/Themes/Fleur/Content/fleur/photos/occasion-{photoNumber}.{(photoNumber is 1 or 24 or 28 or 29 or 30 ? "png" : "jpg")}")" alt="@flower" /></div>
+          <div class="product-body"><h3>@flower</h3></div>
+        </article>
+      }
+    </div>
+    @if (suggestions.Length == 0) { <p>No bouquets found.</p> }
+</div></div></div></section><div class="filters-backdrop" data-fleur-filter-close></div>
+
+
+
+
+
+
+
+

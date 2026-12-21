@@ -1,0 +1,81 @@
+@removeTagHelper Nop.Web.Framework.TagHelpers.Shared.NopScriptTagHelper, Nop.Web.Framework
+@using Nop.Core.Domain.Catalog
+@using Nop.Core.Domain.Orders
+@inject Nop.Services.Catalog.IProductService catalog
+@inject Nop.Web.Factories.IProductModelFactory factory
+@inject Nop.Services.Catalog.IPriceFormatter prices
+@inject Nop.Services.Directory.ICurrencyService currencies
+@inject Nop.Core.IWorkContext work
+@inject Nop.Core.IStoreContext stores
+@{
+    var store = await stores.GetCurrentStoreAsync();
+    var customer = await work.GetCurrentCustomerAsync();
+    var currency = await work.GetWorkingCurrencyAsync();
+    var products = await catalog.GetProductsBySkuAsync(Enumerable.Range(0,4).Select(i => $"TULIP-DEAL-{i}").ToArray());
+    var offers = new Dictionary<int,DateTime>();
+    foreach (var product in products.Where(p => p.Published && !p.Deleted && p.VisibleIndividually && !p.LimitedToStores && !p.SubjectToAcl))
+    {
+        var tier = (await catalog.GetTierPricesAsync(product, customer, store)).FirstOrDefault(t => t.Quantity == 1 && t.EndDateTimeUtc > DateTime.UtcNow && t.Price < product.Price);
+        if (tier != null) offers[product.Id] = tier.EndDateTimeUtc.Value;
+    }
+    var cards = await factory.PrepareProductOverviewModelsAsync(products.Where(p => offers.ContainsKey(p.Id)).OrderBy(p=>p.Sku), productThumbPictureSize: 420);
+}
+@if (offers.Count > 0)
+{
+<section class="monthly" id="deals" dir="ltr" aria-labelledby="deal-title">
+  <h2 id="deal-title">Deals Of The Month</h2>
+  <p>Save on handpicked bouquets until the end of the month.</p>
+  <div class="deal-frame">
+    <div class="deal-list">
+    @foreach(var card in cards)
+    {
+        var product = products.First(p=>p.Id == card.Id);
+        var link = await NopUrl.RouteGenericUrlAsync<Product>(new { SeName = card.SeName });
+        var rating = product.ApprovedTotalReviews == 0 ? 0 : (int)Math.Round((double)product.ApprovedRatingSum/product.ApprovedTotalReviews);
+        var image = product.Sku switch
+        {
+            "TULIP-DEAL-0" => Url.Content("~/Themes/Fleur/Content/fleur/photos/blush-calla-lilies-cutout.png"),
+            "TULIP-DEAL-1" => Url.Content("~/Themes/Fleur/Content/fleur/photos/golden-sunshine-roses-cutout.png"),
+            "TULIP-DEAL-2" => Url.Content("~/Themes/Fleur/Content/fleur/photos/velvet-romance-box-cutout.png"),
+            "TULIP-DEAL-3" => Url.Content("~/Themes/Fleur/Content/fleur/photos/lavender-dream-bouquet-cutout.png"),
+            _ => card.PictureModels.FirstOrDefault()?.ImageUrl
+        };
+        var regular = await prices.FormatPriceAsync(await currencies.ConvertFromPrimaryStoreCurrencyAsync(product.Price,currency),true,currency);
+        string Add(ShoppingCartType type) => Url.RouteUrl(NopRouteNames.Ajax.ADD_PRODUCT_TO_CART_CATALOG, new { productId=card.Id, shoppingCartTypeId=(int)type, quantity=1 });
+        <article class="deal" data-end="@offers[card.Id].ToString("yyyy-MM-ddTHH:mm:ssZ")">
+          <div class="deal-photo">
+            <a href="@link"><img src="@image" alt="@card.Name" loading="lazy" /></a>
+            <b>NEW</b>
+            <div class="deal-actions">
+              @if(!card.ProductPrice.DisableWishlistButton){
+              <button type="button" title="Add to wishlist" aria-label="Add @card.Name to wishlist" data-nop-add="@Add(ShoppingCartType.Wishlist)"><svg viewBox="0 0 24 24"><path d="M12 22C-9 9 5-3 12 6c7-9 21 3 0 16Z"/></svg></button>
+              }
+              <button type="button" title="Quick view" aria-label="Preview @card.Name" data-preview><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="8"/><path d="m16 16 7 7"/></svg></button>
+              @if(!card.ProductPrice.DisableBuyButton){
+              <button type="button" title="Add to cart" aria-label="Add @card.Name to cart" data-nop-add="@Add(ShoppingCartType.ShoppingCart)"><svg viewBox="0 0 24 24"><path d="M1 3h3l3 14h13M5 6h17l-2 8H7"/><circle cx="9" cy="21" r="1.5"/><circle cx="19" cy="21" r="1.5"/></svg></button>
+              }
+            </div>
+          </div>
+          <div class="deal-info">
+            <h3><a href="@link">@card.Name</a></h3>
+            <div class="deal-stars" aria-label="@(product.ApprovedTotalReviews) reviews">@(new string('★', rating) + new string('☆',5-rating))</div>
+            <strong>@card.ProductPrice.Price</strong> <del>@regular</del>
+            <p><em>Hurry up!</em> offer ends in:</p>
+            <div class="deal-time">
+              @foreach(var unit in new[]{"Days","Hours","Mins","Secs"}){<span><b>00</b>@unit</span>}
+            </div>
+          </div>
+          <dialog aria-label="@card.Name">
+            <form method="dialog"><button aria-label="Close preview">×</button></form>
+            <img src="@image" alt="@card.Name" />
+            <h3>@card.Name</h3><p>@product.ShortDescription</p>
+            <a href="@link">View bouquet · @card.ProductPrice.Price</a>
+          </dialog>
+        </article>
+    }
+    </div>
+  </div>
+</section>
+<script defer src="@Url.Content("~/Themes/Fleur/Content/fleur/js/deals.js")?v=grid"></script>
+}
+

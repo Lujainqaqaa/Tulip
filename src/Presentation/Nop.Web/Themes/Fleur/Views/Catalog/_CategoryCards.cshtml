@@ -1,0 +1,285 @@
+@using Nop.Core.Domain.Orders
+@using Nop.Services.Catalog
+@inject IProductService catalog
+@inject Nop.Services.Media.IPictureService pictures
+@inject IProductAttributeService attributes
+@removeTagHelper Nop.Web.Framework.TagHelpers.Shared.NopScriptTagHelper, Nop.Web.Framework
+@model string
+@{
+    var categories = new Dictionary<string, string> {
+        ["flower-chocolate-boxes"] = "Flower & Chocolate Boxes", ["tulips"] = "Tulips",
+        ["mixed-bouquets"] = "Mixed Bouquets", ["weddings-events"] = "Weddings & Events"
+    };
+    var allProducts = Model == "all";
+    var title = allProducts ? "All Products" : categories[Model];
+    NopHtml.AddTitleParts(title);
+    var inventory = categories.Keys.SelectMany(slug => {
+    var items = slug switch
+    {
+        "flower-chocolate-boxes" => new[] {
+            "Red Roses & Dark Truffles Box",
+            "Ivory Roses & White Chocolate Box",
+            "Blush Roses & Pralines Box",
+            "Peach Roses & Caramel Chocolates Box",
+            "Yellow Roses & Milk Chocolate Box",
+            "Lavender Roses & Dark Chocolate Box",
+            "Coral Roses & Hazelnut Truffles Box",
+            "Champagne Roses & Pralines Box",
+            "Ruby Roses & Ganache Hearts Box",
+            "White Roses & Coconut Truffles Box",
+            "Apricot Roses & Milk Truffles Box",
+            "Pink Roses & Berry Chocolates Box",
+            "Cherry Roses & Chocolate Hearts Box",
+            "Cream & Pink Roses with Truffles Box",
+            "Orange Roses & Citrus Chocolates Box"
+        },
+        "tulips" => new[] {
+            "Scarlet Tulips", "White Swan Tulips", "Pink Pearl Tulips",
+            "Buttercup Tulips", "Purple Prince Tulips", "Apricot Beauty Tulips",
+            "Peach Double Tulips", "Orange Flame Tulips", "Lilac Dream Tulips",
+            "Candy Stripe Tulips", "Snow White Tulips", "Burgundy Tulips",
+            "Pastel Tulip Mix", "Coral Fringed Tulips", "Spring Rainbow Tulips"
+        },
+        "mixed-bouquets" => new[] {
+            "Roses & Peonies", "Sunflowers & Daisies", "Lilies & Lisianthus",
+            "Tulips & Freesias", "Orchids & Roses", "Carnations & Gerberas",
+            "Hydrangeas & Peonies", "Dahlias & Garden Roses", "Irises & Tulips",
+            "Anemones & Ranunculus", "Lavender & White Roses", "Lilies & Carnations",
+            "Delphiniums & Daisies", "Wildflowers & Poppies", "Sunflowers & Red Roses"
+        },
+        _ => new[] {
+            "White Rose Bridal Bouquet",
+            "Ivory Peony Bridal Bouquet",
+            "Pink Peony Bridal Bouquet",
+            "Cascading Orchid Bouquet",
+            "Babys Breath Bridal Bouquet",
+            "Calla Lily Bridal Bouquet",
+            "Blush Rose Bridal Bouquet",
+            "Dusty Rose Wedding Arch",
+            "Mauve Reception Centerpiece",
+            "Sage Wedding Aisle Flowers",
+            "Sweetheart Table Flowers",
+            "Engagement Welcome Sign Florals",
+            "Terracotta Event Arch",
+            "Burgundy Chair Decorations",
+            "Lilac Party Centerpieces"
+        }
+    };
+    var tones = (slug switch {
+        "flower-chocolate-boxes" => "Red,White,Pink,Peach,Yellow,Purple,Coral,Cream,Red,White,Peach,Pink,Red,Pink|Cream,Orange",
+        "tulips" => "Red,White,Pink,Yellow,Purple,Peach,Peach,Orange,Purple,Pink|White,White,Red,Pastel,Coral,Multicolor",
+        "mixed-bouquets" => "Pink,Yellow|White,Pink|Purple,Peach|White,White|Pink,Multicolor,Pink|Purple,Red|Pink,Yellow|Purple,Red|White,Purple|White,Pink,Blue|White,Multicolor,Yellow|Red",
+        _ => "White,White|Ivory,Pink|Ivory,White|Ivory,White,White,Pink,Pink,Purple,Green,Pink|Cream,Red|Ivory,Orange,Red,Purple|Ivory"
+    }).Split(',');
+    var discounts = new[]{12,10,15,20,8};
+    return items.Select((name,i) => {
+        var original = (slug == "weddings-events" ? 10 : 20) + i*2;
+        var saving = discounts[i%discounts.Length];
+        return new { slug, sku = $"TULIP-{slug}-{i+1}", id=i+1, name, original, saving, price = original*(100-saving)/100m, tone=tones[i] };
+    }).ToArray();
+    }).ToArray();
+    var rows = inventory.Where(r => allProducts || r.slug == Model).ToArray();
+    var products = await catalog.GetProductsBySkuAsync(rows.Select(r=>r.sku).ToArray());
+    var actions = new Dictionary<string,string>();
+    var photos = new Dictionary<string,string>();
+    foreach(var item in rows)
+    {
+        var product = products.FirstOrDefault(p=>p.Sku==item.sku && p.Published);
+        if(product == null) continue;
+        var photo = (await pictures.GetPicturesByProductIdAsync(product.Id, 1)).FirstOrDefault();
+        if (photo != null) photos[item.sku] = await pictures.GetPictureUrlAsync(photo.Id, 700);
+        var options = new List<object>();
+        foreach(var mapping in await attributes.GetProductAttributeMappingsByProductIdAsync(product.Id))
+        {
+            var attribute = await attributes.GetProductAttributeByIdAsync(mapping.ProductAttributeId);
+            var values = await attributes.GetProductAttributeValuesAsync(mapping.Id);
+            options.Add(new {
+                key = NopCatalogDefaults.ProductAttributePrefix + mapping.Id,
+                label = attribute.Name,
+                choices = values.ToDictionary(v=>v.Name,v=>v.Id),
+                initial = values.FirstOrDefault(v=>v.IsPreSelected)?.Id
+            });
+        }
+        string AddUrl(ShoppingCartType type) => Url.RouteUrl(NopRouteNames.Ajax.ADD_PRODUCT_TO_CART_DETAILS, new { productId=product.Id,shoppingCartTypeId=(int)type });
+        actions[item.sku] = System.Text.Json.JsonSerializer.Serialize(new {
+            qtyKey = $"addtocart_{product.Id}.EnteredQuantity",
+            options,
+            cart = new { url=AddUrl(ShoppingCartType.ShoppingCart), destination=Url.RouteUrl(NopRouteNames.General.CART) },
+            wishlist = new { url=AddUrl(ShoppingCartType.Wishlist), destination=Url.RouteUrl(NopRouteNames.General.WISHLIST) }
+        });
+    }
+    var low = Math.Floor(rows.Min(r=>r.price));
+    var high = Math.Ceiling(rows.Max(r=>r.price));
+    string DetailUrl(string slug, int id) => Url.RouteUrl(NopRouteNames.General.SEARCH, new { category = slug, product = id });
+    int.TryParse(Context.Request.Query["product"].ToString(),out var selectedId);
+    var selected = rows.FirstOrDefault(r=>!allProducts && r.id == selectedId);
+}
+@Html.AntiForgeryToken()
+<script defer src="@Url.Content("~/Themes/Fleur/Content/fleur/js/product-actions.js")" asp-append-version="true"></script>
+@if (selected != null)
+{
+    NopHtml.AddTitleParts(selected.name);
+    var colors = selected.tone.Split('|');
+    var paymentProduct = products.FirstOrDefault(p => p.Sku == selected.sku && p.Published && !p.Deleted && !p.DisableBuyButton);
+    var description = Model switch {
+        "weddings-events" => $"{selected.name} is part of our Weddings & Events collection. Contact Tulip to confirm your event date, preferred colours and arrangement size.",
+        "mixed-bouquets" => $"{selected.name} combines contrasting flower shapes in a hand-tied arrangement. A thoughtful gift for birthdays and celebrations.",
+        "tulips" => $"{selected.name} opens gradually in the vase, with gently curving stems that give the bouquet a natural shape.",
+        _ => $"{selected.name} pairs fresh flowers with chocolates in a gift box. Choose a size for your occasion."
+    };
+    var now = DateTime.UtcNow;
+    var end = new DateTime(now.Year,now.Month,1,0,0,0,DateTimeKind.Utc).AddMonths(1);
+    <section class="tulip-details" data-order="@actions.GetValueOrDefault(selected.sku)" dir="ltr" data-name="@selected.name" data-price="@selected.price.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+      <header>
+        <h1>Product Details</h1>
+        <a href="@Url.RouteUrl(NopRouteNames.General.HOMEPAGE)">Home</a> / <a href="@Url.RouteUrl(NopRouteNames.General.SEARCH,new {category=Model})">@title</a> / @selected.name
+      </header>
+      <div class="td-layout">
+        <div class="td-gallery">
+          <div class="catalog-photo"><img src="@photos.GetValueOrDefault(selected.sku)" alt="@selected.name" /><div class="catalog-tags"><span>NEW</span><span class="saving">@(selected.saving)%</span></div></div>
+          
+        </div>
+        <div class="td-copy">
+          <h2>@selected.name</h2>
+          <button type="button" class="td-reviews"><span>☆☆☆☆☆</span> 0 Reviews</button>
+          <p class="td-price"><strong>@selected.price.ToString("0.00") JD</strong> <del>@selected.original JD</del></p>
+          <p><b>Monthly offer</b> ends in</p>
+          <div class="td-clock" data-end="@end.ToString("O")">
+            @foreach (var unit in new[]{"Days","Hours","Mins","Secs"}) { <span><strong>00</strong>@unit</span> }
+          </div>
+          <p>@description</p>
+          <div class="td-line">
+            <label for="td-qty">Qty</label>
+            <div class="td-stepper"><button type="button" aria-label="Decrease quantity" data-change="-1">−</button><input id="td-qty" type="number" min="1" max="99" value="1" /><button type="button" aria-label="Increase quantity" data-change="1">+</button></div>
+            <button id="add-to-cart-button-@(paymentProduct?.Id)" type="button" class="td-buy" data-order-action="cart">Add to Cart</button>
+          </div>
+          <div class="td-line"><label for="td-size">Size</label><select id="td-size"><option>Small</option><option selected>Medium</option><option>Large</option></select></div>
+          <div class="td-line"><span>Color</span>
+            @foreach(var color in colors) {
+              var shade = color switch { "Cream"=>"#fff3d4","Coral"=>"#ff8068","Peach"=>"#ffbe98","Pastel"=>"#e7c9ef","Multicolor"=>"linear-gradient(120deg,pink,gold,plum)",_=>color.Replace(" ","") };
+              <label class="td-tone"><input type="radio" name="tone" value="@color" checked="@(color==colors[0])" /><i style="background:@shade"></i>@color</label>
+            }
+          </div>
+          @if (paymentProduct != null)
+          {
+              <form id="product-details-form" method="post" asp-antiforgery="true">
+                  <input type="hidden" name="addtocart_@(paymentProduct.Id).EnteredQuantity" value="1" />
+              </form>
+              @await Component.InvokeAsync(typeof(WidgetViewComponent), new { widgetZone = PublicWidgetZones.ProductDetailsAddInfo, additionalData = new Nop.Web.Models.Catalog.ProductDetailsModel.AddToCartModel { ProductId = paymentProduct.Id } })
+          }
+          <div class="td-links">
+            <button type="button" data-compare>⇄ Compare</button>
+            <button type="button" data-order-action="wishlist">♡ Wishlist</button>
+            <button type="button" data-share>Copy link</button>
+          </div>
+          
+          <p role="status"></p>
+        </div>
+      </div>
+      <div class="td-tabs">
+        <div class="td-nav">
+          @foreach(var label in new[]{"Description","Information","Reviews (0)"}) {
+            <button type="button" aria-pressed="@(label=="Description"?"true":"false")">@label</button>
+          }
+        </div>
+        <div class="td-panel">@description</div>
+        <div class="td-panel" hidden>Category · @title<br />Colors · @string.Join(", ",colors)<br />Sizes · Small, Medium, Large<br />Product code · @Model-@selected.id</div>
+        <div class="td-panel" hidden>No reviews yet for @selected.name.</div>
+      </div>
+      <dialog class="td-compare">
+        <button type="button" aria-label="Close comparison">×</button>
+        <h2>Compare products</h2>
+        <select aria-label="Compare with">
+          @foreach(var other in rows.Where(r=>r.id!=selected.id)){
+            <option data-tone="@other.tone.Replace("|", " / ")" data-cost="@other.price.ToString("0.00") JD">@other.name</option>
+          }
+        </select>
+        <p>@selected.name · @string.Join(" / ",colors) · @selected.price.ToString("0.00") JD</p>
+        <p data-comparison></p>
+      </dialog>
+      <h2 class="td-related-title">Related Products</h2>
+      <div class="td-related">
+        @for (int n=0;n<4;n++) {
+          var other = rows[(selected.id+n)%rows.Length];
+          <a href="@DetailUrl(other.slug, other.id)"><div class="catalog-photo"><img loading="lazy" src="@photos.GetValueOrDefault(other.sku)" alt="@other.name" /></div><h3>@other.name</h3>@other.price.ToString("0.00") JD</a>
+        }
+      </div>
+    </section>
+    <script defer src="@Url.Content("~/Themes/Fleur/Content/fleur/js/details.js")" asp-append-version="true"></script>
+    return;
+}
+<section class="category-catalog" dir="ltr">
+  <header>
+    <a href="@(Url.RouteUrl(NopRouteNames.General.HOMEPAGE) + (allProducts ? "#shop" : "#shop-" + Model))">Home / Shop</a>
+    <h1>@title</h1>
+  </header>
+  <div class="catalog-layout">
+    <aside><nav aria-label="Categories">
+      <h2>Categories</h2>
+      <a href="@Url.RouteUrl(NopRouteNames.General.SEARCH, new { category = "all" })" aria-current="@(allProducts ? "page" : null)">All Products <span>@inventory.Length</span></a>
+      @foreach(var category in categories)
+      {
+        <a href="@Url.RouteUrl(NopRouteNames.General.SEARCH, new { category = category.Key })" aria-current="@(category.Key == Model ? "page" : null)">@category.Value <span>@inventory.Count(r => r.slug == category.Key)</span></a>
+      }
+    </nav>
+    <form class="catalog-filter" data-currency="JOD">
+      <fieldset>
+        <legend>Price</legend>
+        <input type="range" aria-label="Minimum price" min="@low" max="@high" value="@low" />
+        <input type="range" aria-label="Maximum price" min="@low" max="@high" value="@high" />
+        <output></output>
+      </fieldset>
+      <fieldset data-key="color"><legend>Color</legend></fieldset>
+      <button type="reset">Clear filters</button>
+    </form>
+    </aside>
+    <div>
+      <div class="catalog-toolbar">
+        <span data-catalog-count aria-live="polite">@rows.Length products</span>
+        <label>Sort by
+          <select data-sort>
+            <option value="featured">Featured</option>
+            <option value="low">Price: low to high</option>
+            <option value="high">Price: high to low</option>
+            <option value="name">Name A–Z</option>
+          </select>
+        </label>
+      </div>
+      <p hidden data-empty>No products match these filters.</p>
+      <div class="catalog-cards">
+        @foreach(var row in rows)
+        {
+          <article data-order="@actions.GetValueOrDefault(row.sku)" data-price="@row.price.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-color="@row.tone" data-name="@row.name">
+            <div class="catalog-photo">
+              <img loading="lazy" src="@photos.GetValueOrDefault(row.sku)" alt="@row.name" />
+              <div class="catalog-tags"><span>NEW</span><span class="saving">@(row.saving)%</span></div>
+              <div class="catalog-actions">
+                <button type="button" data-order-action="wishlist" aria-label="Save @row.name"><svg viewBox="0 0 24 24"><path d="M12 22C-9 9 5-3 12 6c7-9 21 3 0 16Z"/></svg></button>
+                <button type="button" data-preview aria-label="Preview @row.name"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="8"/><path d="m16 16 7 7"/></svg></button>
+                <button type="button" data-order-action="cart" aria-label="Add @row.name to cart"><svg viewBox="0 0 24 24"><path d="M1 3h3l3 14h13M5 6h17l-2 8H7"/><circle cx="9" cy="21" r="1.5"/><circle cx="19" cy="21" r="1.5"/></svg></button>
+              </div>
+            </div>
+            <h2><a class="catalog-open" href="@DetailUrl(row.slug, row.id)">@row.name</a></h2>
+            <strong>@row.price.ToString("0.00") JD</strong> <del>@row.original JD</del>
+            <small role="status"></small>
+            <dialog aria-label="@row.name">
+              <img class="preview-photo" loading="lazy" src="@photos.GetValueOrDefault(row.sku)" alt="@row.name" />
+              <button type="button" data-close aria-label="Close preview">×</button>
+              <h2><a href="@DetailUrl(row.slug, row.id)">@row.name</a></h2><p>@categories[row.slug] · @row.tone.Replace("|", " / ")</p>
+              <strong>@row.price.ToString("0.00") JD</strong> <del>@row.original JD</del>
+            </dialog>
+          </article>
+        }
+      </div>
+    </div>
+  </div>
+</section>
+<script defer src="@Url.Content("~/Themes/Fleur/Content/fleur/js/catalog.js")" asp-append-version="true"></script>
+
+
+
+
+
+
+
+

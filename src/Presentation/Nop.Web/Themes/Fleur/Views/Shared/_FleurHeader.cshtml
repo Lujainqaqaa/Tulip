@@ -1,0 +1,58 @@
+@{
+    var homeUrl = Url.RouteUrl(NopRouteNames.General.HOMEPAGE);
+    var shopUrl = homeUrl + "#shop";
+    var groups = new[] {
+        ("Home", homeUrl, new[] { "Featured Flowers", "Best Sellers", "Special Offers" }),
+        ("Shop", shopUrl, new[] { "Flower & Chocolate Boxes", "Tulips", "Mixed Bouquets", "Weddings & Events" }),
+        ("Products", Url.RouteUrl(NopRouteNames.General.SEARCH, new { category = "all" }), new[] { "All Products", "Flower & Chocolate Boxes", "Tulips", "Mixed Bouquets", "Weddings & Events" })
+    };
+}
+<header>
+    <nav class="site-nav fleur-nav" aria-label="Primary" dir="ltr">
+      <div class="container">
+        <a class="nav-brand" href="@homeUrl"><img src="@Url.Content("~/Themes/Fleur/Content/fleur/tulip.png")?v=red" alt="Tulip" width="56" height="84"></a>
+        <ul class="nav-links" id="primary-menu">
+          @foreach (var (label, destination, entries) in groups)
+          {
+            <li class="dropdown">
+              <a href="@destination" aria-current="@(Context.Request.Path.Value == destination ? "page" : null)">@label</a>
+              <button type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="@label menu"></button>
+              <ul class="dropdown-menu">
+                @foreach (var entry in entries)
+                {
+                    var slug = entry.ToLowerInvariant().Replace(" & ", " ").Replace(" ", "-");
+                    var link = label switch
+                    {
+                        "Shop" => homeUrl + "#shop-" + slug,
+                        "Products" => Url.RouteUrl(NopRouteNames.General.SEARCH, new { category = entry == "All Products" ? "all" : slug }),
+                        _ when entry == "Featured Flowers" => homeUrl + "#shop",
+                        _ => homeUrl + "#deals"
+                    };
+                    <li><a class="dropdown-item" href="@link">@entry</a></li>
+                }
+              </ul>
+            </li>
+          }
+          <li><a href="@(homeUrl + "#story")">About Us</a></li>
+          <li><a href="@Url.RouteUrl(NopRouteNames.General.CONTACT_US)">Contact Us</a></li>
+        </ul>
+        <div class="nav-actions">
+          @await Component.InvokeAsync(typeof(HeaderLinksViewComponent))
+
+          <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="primary-menu" aria-label="Toggle menu">
+            <span></span><span></span><span></span>
+          </button>
+        </div>
+      </div>
+    </nav>
+    <div class="nav-backdrop" aria-hidden="true"></div>
+  </header>
+
+
+
+
+
+
+
+
+

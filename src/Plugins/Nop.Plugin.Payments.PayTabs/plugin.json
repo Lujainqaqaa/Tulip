@@ -1,0 +1,6 @@
+{
+ "Group":"Payment methods", "FriendlyName":"PayTabs Jordan", "SystemName":"Payments.PayTabs",
+ "Version":"5.00.1", "SupportedVersions":["5.00"], "Author":"Tulip",
+ "FileName":"Nop.Plugin.Payments.PayTabs.dll", "DisplayOrder":0,
+ "Description":"Pay in JOD using PayTabs hosted checkout."
+}

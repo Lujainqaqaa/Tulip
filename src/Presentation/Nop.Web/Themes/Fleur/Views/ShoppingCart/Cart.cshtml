@@ -1,0 +1,10 @@
+@model ShoppingCartModel
+@{
+    Layout = "_ColumnsOne";
+    NopHtml.AddTitleParts("Cart");
+    NopHtml.AppendPageCssClassParts("html-shopping-cart-page");
+}
+<section class="tulip-basket" dir="ltr">
+    @await Html.PartialAsync("_BasketHeading", "Cart")
+    @await Component.InvokeAsync(typeof(OrderSummaryViewComponent), new { overriddenModel = Model })
+</section>

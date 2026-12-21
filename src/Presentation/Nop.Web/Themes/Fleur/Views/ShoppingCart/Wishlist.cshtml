@@ -1,0 +1,59 @@
+@model WishlistModel
+@using Nop.Core.Domain.Catalog
+@inject Nop.Services.Catalog.IProductService Products
+@{
+    Layout = "_ColumnsOne";
+    NopHtml.AddTitleParts("Wishlist");
+    NopHtml.AppendPageCssClassParts("html-wishlist-page");
+}
+<section class="tulip-basket" dir="ltr">
+    @await Html.PartialAsync("_BasketHeading", "Wishlist")
+    @foreach (var warning in Model.Warnings) { <p class="message-error">@warning</p> }
+    @if (!Model.Items.Any()) { <p class="no-data">Your wishlist is empty.</p> }
+    else
+    {
+        <div class="table-wrapper">
+        <table class="cart">
+            <thead><tr><th>Image</th><th>Product</th><th>Price</th><th>Availability</th><th>Purchase</th><th>Remove</th></tr></thead>
+            <tbody>
+            @foreach (var item in Model.Items)
+            {
+                var product = await Products.GetProductByIdAsync(item.ProductId);
+                var available = product is { Published:true, Deleted:false, DisableBuyButton:false } &&
+                    (product.ManageInventoryMethod != ManageInventoryMethod.ManageStock ||
+                     product.BackorderMode != BackorderMode.NoBackorders ||
+                     await Products.GetTotalStockQuantityAsync(product) >= item.Quantity);
+                var url = await NopUrl.RouteGenericUrlAsync<Product>(new { SeName = item.ProductSeName });
+                <tr>
+                    <td><a href="@url">@if (item.Picture?.ImageUrl is string src && !src.Contains("default-image")) { <img src="@src" alt="@item.ProductName" /> }</a></td>
+                    <td class="product"><a href="@url">@item.ProductName</a><div class="attributes">@Html.Raw(item.AttributeInfo)</div>
+                    @foreach(var warning in item.Warnings){ <small class="message-error">@warning</small> }</td>
+                    <td>@item.UnitPrice</td>
+                    <td class="@(available ? "available" : "sold-out")">@(available ? "In Stock" : "Stock Out")</td>
+                    <td>
+                    @if (available && Model.DisplayAddToCart)
+                    {
+                        <form asp-route="@NopRouteNames.General.WISHLIST" asp-route-list="@Model.ListId" method="post">
+                            <input type="hidden" name="listId" value="@Model.ListId" />
+                            <input type="hidden" name="addtocart" value="@item.Id" />
+                            <button class="basket-action" name="addtocartbutton" value="1">Add To Cart</button>
+                        </form>
+                    }
+                    </td>
+                    <td>
+                    @if (Model.IsEditable)
+                    {
+                        <form asp-route="@NopRouteNames.General.WISHLIST" asp-route-list="@Model.ListId" method="post">
+                            <input type="hidden" name="listId" value="@Model.ListId" />
+                            <input type="hidden" name="removefromcart" value="@item.Id" />
+                            <button class="remove-btn" name="updatecart" value="1" aria-label="Remove @item.ProductName"></button>
+                        </form>
+                    }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        </div>
+    }
+</section>
